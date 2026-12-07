@@ -4,7 +4,13 @@ import IOKit.hid
 private final class BridgeResponseBox {
     var expectedReportID: UInt8 = 0x01
     var expectedFieldID: UInt8 = 0x21
+    var streamBuffer: [UInt8] = []
     var value: UInt8?
+}
+
+private final class SetReportBox {
+    var completed = false
+    var result: IOReturn = kIOReturnTimeout
 }
 
 /// 雷蛇（Razer）无线游戏耳机 HID 驱动
@@ -19,6 +25,10 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
     private static let bridgeLinkKind: UInt8 = 0x0E
     private static let fieldBattery: UInt8 = 0x21
     private static let fieldCharging: UInt8 = 0x2A
+
+    private let stateLock = NSLock()
+    private var inFlightKeys: Set<String> = []
+    private let workerQueue = DispatchQueue(label: "com.local.MacBatteryTray.razerHeadset", attributes: .concurrent)
 
     /// 支持 Airoha 桥接协议的雷蛇无线耳机 PID
     public let supportedProductIDs: [Int] = [
@@ -41,13 +51,47 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
 
         let pid = HIDDeviceHelper.getProductID(device: device) ?? 0
         let reportID: UInt8 = (pid == 0x0535) ? Self.reportIDV2Pro2023 : Self.reportIDBarracudaPro
+        let deviceKey = "0x1532_\(pid)"
 
-        let openStatus = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
-        guard openStatus == kIOReturnSuccess else {
-            return nil
+        stateLock.lock()
+        if inFlightKeys.contains(deviceKey) {
+            stateLock.unlock()
+            return (percentage: -1, isCharging: false)
+        }
+        inFlightKeys.insert(deviceKey)
+        stateLock.unlock()
+
+        let semaphore = DispatchSemaphore(value: 0)
+        var result: (percentage: Int, isCharging: Bool) = (percentage: -1, isCharging: false)
+        let resultLock = NSLock()
+
+        workerQueue.async { [weak self] in
+            defer {
+                self?.stateLock.lock()
+                self?.inFlightKeys.remove(deviceKey)
+                self?.stateLock.unlock()
+                semaphore.signal()
+            }
+
+            let openStatus = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            guard openStatus == kIOReturnSuccess else {
+                return
+            }
+
+            if let queried = self?.queryAirohaBridge(device: device, reportID: reportID) {
+                resultLock.lock()
+                result = queried
+                resultLock.unlock()
+            }
         }
 
-        return queryAirohaBridge(device: device, reportID: reportID)
+        // 最多等待 1.2 秒，防止蓝牙占线或驱动阻塞时拖慢刷新体验
+        _ = semaphore.wait(timeout: .now() + 1.2)
+
+        resultLock.lock()
+        let finalResult = result
+        resultLock.unlock()
+        return finalResult
     }
 
     /// 构造原版 BatteryTray 的 bridge_frame（64 字节 Output Report）
@@ -70,7 +114,7 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
         return frame
     }
 
-    /// 解析原版 BatteryTray 的 bridge_value
+    /// 解析原版 BatteryTray 的 bridge_value（V2 Pro 2023 单包模式）
     private static func parseBridgeValue(data: [UInt8], reportID: UInt8, fieldID: UInt8) -> UInt8? {
         let isV2Pro = (reportID == reportIDV2Pro2023)
         let at = isV2Pro ? 2 : 3
@@ -83,6 +127,25 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
             return nil
         }
         return data[at + 13]
+    }
+
+    /// 从重组后的 0x80 分片字节流中查找完整的 'P''I' 帧并解析目标字段
+    private static func extractFromStream(_ stream: inout [UInt8], fieldID: UInt8) -> UInt8? {
+        var idx = 0
+        while idx + 13 < stream.count {
+            if stream[idx] == 0x50, stream[idx + 1] == 0x49 { // 'P', 'I'
+                if stream[idx + 10] == fieldID, stream[idx + 11] == 0x01, stream[idx + 12] >= 1 {
+                    let val = stream[idx + 13]
+                    stream.removeFirst(idx + 14)
+                    return val
+                }
+            }
+            idx += 1
+        }
+        if stream.count > 256 {
+            stream.removeFirst(stream.count - 128)
+        }
+        return nil
     }
 
     /// 严格按原版 BatteryTray barracuda_pro 流程查询：
@@ -101,26 +164,56 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
             guard result == kIOReturnSuccess, let ctx = ctx, len > 0 else { return }
             let box = Unmanaged<BridgeResponseBox>.fromOpaque(ctx).takeUnretainedValue()
             let data = Array(UnsafeBufferPointer(start: report, count: len))
-            if let parsed = RazerHeadsetHIDDriver.parseBridgeValue(
-                data: data,
-                reportID: box.expectedReportID,
-                fieldID: box.expectedFieldID
-            ) {
-                box.value = parsed
+            guard data.first == box.expectedReportID else { return }
+
+            if box.expectedReportID == RazerHeadsetHIDDriver.reportIDV2Pro2023 {
+                if let parsed = RazerHeadsetHIDDriver.parseBridgeValue(
+                    data: data,
+                    reportID: box.expectedReportID,
+                    fieldID: box.expectedFieldID
+                ) {
+                    box.value = parsed
+                }
+            } else if data.count >= 3, data[1] == 0x80 {
+                let chunkLen = Int(data[2])
+                if chunkLen > 0, data.count >= 3 + chunkLen {
+                    box.streamBuffer.append(contentsOf: data[3..<(3 + chunkLen)])
+                    if let parsed = RazerHeadsetHIDDriver.extractFromStream(&box.streamBuffer, fieldID: box.expectedFieldID) {
+                        box.value = parsed
+                    }
+                }
             }
         }, context)
 
         IOHIDDeviceScheduleWithRunLoop(device, runLoop, CFRunLoopMode.defaultMode.rawValue)
 
         func sendFrame(_ frame: [UInt8]) -> Bool {
-            let status = IOHIDDeviceSetReport(
+            let setBox = SetReportBox()
+            let setCtx = Unmanaged.passRetained(setBox).toOpaque()
+            let status = IOHIDDeviceSetReportWithCallback(
                 device,
                 kIOHIDReportTypeOutput,
                 CFIndex(reportID),
                 frame,
-                frame.count
+                frame.count,
+                0.25,
+                { ctx, result, _, _, _, _, _ in
+                    guard let ctx = ctx else { return }
+                    let box = Unmanaged<SetReportBox>.fromOpaque(ctx).takeRetainedValue()
+                    box.result = result
+                    box.completed = true
+                },
+                setCtx
             )
-            return status == kIOReturnSuccess
+            if status != kIOReturnSuccess {
+                Unmanaged<SetReportBox>.fromOpaque(setCtx).release()
+                return false
+            }
+            let deadline = Date().addingTimeInterval(0.28)
+            while !setBox.completed && Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+            return setBox.completed && setBox.result == kIOReturnSuccess
         }
 
         func setRemoteMode(_ enabled: Bool) -> Bool {
@@ -138,6 +231,7 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
         func askField(_ fieldID: UInt8, timeout: TimeInterval = 0.3) -> UInt8? {
             box.expectedFieldID = fieldID
             box.value = nil
+            box.streamBuffer.removeAll(keepingCapacity: true)
             let frame = buildBridgeFrame(
                 reportID: reportID,
                 kind: Self.bridgeReadKind,
@@ -169,21 +263,13 @@ public final class RazerHeadsetHIDDriver: HIDBatteryDriver {
         }
         remoteEntered = true
 
-        // 最多尝试 3 次读取电量（原版 BatteryTray 逻辑）
-        var level: UInt8?
-        for _ in 0..<3 {
-            if let value = askField(Self.fieldBattery, timeout: 0.3) {
-                level = value
-                break
-            }
-        }
-
-        guard let batteryLevel = level, batteryLevel <= 100 else {
+        // 单次快速探测电量，无响应则视为当前 2.4G 不在线，直接跳过后续查询
+        guard let batteryLevel = askField(Self.fieldBattery, timeout: 0.22), batteryLevel <= 100 else {
             return (percentage: -1, isCharging: false)
         }
 
         // 读取充电状态（0 = 电池供电，非 0 = 充电中）
-        let chargingByte = askField(Self.fieldCharging, timeout: 0.3)
+        let chargingByte = askField(Self.fieldCharging, timeout: 0.22)
         let isCharging = (chargingByte ?? 0) != 0
 
         return (percentage: Int(batteryLevel), isCharging: isCharging)

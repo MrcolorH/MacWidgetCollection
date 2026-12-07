@@ -79,9 +79,9 @@ public final class RongyuanHIDDriver: HIDBatteryDriver {
 
         // macOS IOKit 在 reportID == 0 时不带前导 ReportID 字节：
         // 实机抓包：[0xF7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00...]
-        for attempt in 0..<3 {
+        for attempt in 0..<2 {
             if attempt > 0 {
-                usleep(100_000)
+                usleep(50_000)
             }
 
             var command = [UInt8](repeating: 0, count: reportLen)

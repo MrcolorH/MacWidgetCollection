@@ -37,7 +37,7 @@ public final class DashboardViewModel: ObservableObject {
     public func reload() {
         let loaded = BatteryStore.shared.loadBatteries()
         let order: [PeripheralCategory: Int] = [.mouse: 1, .keyboard: 2, .headset: 3, .other: 4]
-        self.batteries = loaded.sorted { a, b in
+        let sorted = loaded.sorted { a, b in
             let aOnline = a.percentage >= 0
             let bOnline = b.percentage >= 0
             if aOnline != bOnline {
@@ -50,14 +50,28 @@ public final class DashboardViewModel: ObservableObject {
             }
             return a.id < b.id
         }
+        let currentSig = self.batteries.map { "\($0.id):\($0.name):\($0.percentage):\($0.isCharging):\($0.transport.rawValue)" }
+        let nextSig = sorted.map { "\($0.id):\($0.name):\($0.percentage):\($0.isCharging):\($0.transport.rawValue)" }
+        if currentSig != nextSig {
+            self.batteries = sorted
+        }
         let settings = BatteryStore.shared.loadSettings()
-        self.showBluetooth = settings.showBluetoothDevices
-        self.pollingIntervalValue = settings.pollingIntervalValue
-        self.pollingIntervalUnit = settings.pollingIntervalUnit
+        if self.showBluetooth != settings.showBluetoothDevices {
+            self.showBluetooth = settings.showBluetoothDevices
+        }
+        if self.pollingIntervalValue != settings.pollingIntervalValue {
+            self.pollingIntervalValue = settings.pollingIntervalValue
+        }
+        if self.pollingIntervalUnit != settings.pollingIntervalUnit {
+            self.pollingIntervalUnit = settings.pollingIntervalUnit
+        }
         if Int(self.pollingValueText) != settings.pollingIntervalValue {
             self.pollingValueText = "\(settings.pollingIntervalValue)"
         }
-        self.autoLaunchEnabled = AutoLaunchManager.shared.isEnabled
+        let autoLaunch = AutoLaunchManager.shared.isEnabled
+        if self.autoLaunchEnabled != autoLaunch {
+            self.autoLaunchEnabled = autoLaunch
+        }
     }
 
     public func updatePollingValueText(_ text: String) {
@@ -125,7 +139,7 @@ public final class DashboardViewModel: ObservableObject {
 
 /// 现代桌面套壳应用主控制面板视图
 public struct MainDashboardView: View {
-    @ObservedObject public var viewModel = DashboardViewModel()
+    @StateObject public var viewModel = DashboardViewModel()
 
     public init() {}
 
