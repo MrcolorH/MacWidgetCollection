@@ -140,8 +140,11 @@ public final class DashboardViewModel: ObservableObject {
 /// 现代桌面套壳应用主控制面板视图
 public struct MainDashboardView: View {
     @StateObject public var viewModel = DashboardViewModel()
+    private let isEmbeddedInHub: Bool
 
-    public init() {}
+    public init(isEmbeddedInHub: Bool = false) {
+        self.isEmbeddedInHub = isEmbeddedInHub
+    }
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -158,10 +161,19 @@ public struct MainDashboardView: View {
                 .padding(20)
             }
 
-            Divider().opacity(0.4)
-            footerView
+            if !isEmbeddedInHub {
+                Divider().opacity(0.4)
+                footerView
+            }
         }
-        .frame(minWidth: 540, idealWidth: 580, maxWidth: 620, minHeight: 500, idealHeight: 560, maxHeight: 700)
+        .frame(
+            minWidth: 540,
+            idealWidth: isEmbeddedInHub ? nil : 580,
+            maxWidth: isEmbeddedInHub ? .infinity : 620,
+            minHeight: 500,
+            idealHeight: isEmbeddedInHub ? nil : 560,
+            maxHeight: isEmbeddedInHub ? .infinity : 700
+        )
         .background(Color(NSColor.windowBackgroundColor))
         .alert("确定要彻底退出外设电量服务吗？", isPresented: $viewModel.showQuitConfirmAlert) {
             Button("取消", role: .cancel) {}
@@ -397,26 +409,28 @@ public struct MainDashboardView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
 
-                Divider().padding(.horizontal, 16)
+                if !isEmbeddedInHub {
+                    Divider().padding(.horizontal, 16)
 
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("开机自动启动后台守护")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("开机登录系统后自动在后台无感运行，保持桌面小组件数据随时鲜活")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("开机自动启动后台守护")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("开机登录系统后自动在后台无感运行，保持桌面小组件数据随时鲜活")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { viewModel.autoLaunchEnabled },
+                            set: { viewModel.toggleAutoLaunch($0) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
                     }
-                    Spacer()
-                    Toggle("", isOn: Binding(
-                        get: { viewModel.autoLaunchEnabled },
-                        set: { viewModel.toggleAutoLaunch($0) }
-                    ))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
 
                 Divider().padding(.horizontal, 16)
 

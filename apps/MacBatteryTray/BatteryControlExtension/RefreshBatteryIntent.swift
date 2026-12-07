@@ -11,11 +11,19 @@ public struct RefreshBatteryIntent: AppIntent {
     public init() {}
 
     public func perform() async throws -> some IntentResult {
-        // 1. 若主程序未运行则先拉起
-        let runningApps = NSRunningApplication.runningApplications(withBundleIdentifier: "com.local.MacBatteryTray")
+        // 1. 动态定位当前小组件所属的宿主 .app（兼容独立版 MacBatteryTray.app 与整合版 MacWidgetHub.app）
+        let hostAppURL = Bundle.main.bundleURL
+            .deletingLastPathComponent() // PlugIns
+            .deletingLastPathComponent() // Contents
+            .deletingLastPathComponent() // *.app
+        let hostBundleID = Bundle(url: hostAppURL)?.bundleIdentifier ?? "com.local.MacBatteryTray"
+
+        let runningApps = NSRunningApplication.runningApplications(withBundleIdentifier: hostBundleID)
         if runningApps.isEmpty {
-            let appURL = URL(fileURLWithPath: "/Applications/MacBatteryTray.app")
-            NSWorkspace.shared.openApplication(at: appURL, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            config.arguments = ["--background"]
+            NSWorkspace.shared.openApplication(at: hostAppURL, configuration: config, completionHandler: nil)
         }
 
         // 2. 记录刷新前 battery.json 的修改时间，用于确认主程序已落盘最新硬件状态

@@ -1,0 +1,60 @@
+{
+  "id": "MacBatteryTray",
+  "displayName": "外设电量 (MacBatteryTray)",
+  "description": "2.4G 无线外设与蓝牙多设备电量监控看板，支持桌面电池环小组件",
+  "packagePath": "apps/MacBatteryTray",
+  "moduleName": "MacBatteryTrayModule",
+  "entryClass": "MacBatteryTrayModuleEntry",
+  "sources": [
+    "apps/MacBatteryTray/Shared/Models/PeripheralBattery.swift",
+    "apps/MacBatteryTray/Shared/Storage/BatteryStore.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/HIDBatteryDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/RazerHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/RazerHeadsetHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/LogitechHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/CompXHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/RongyuanHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/SteelSeriesHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/HyperXHeadsetDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/XentaHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/IrokHIDDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/StandardHIDBatteryDriver.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Drivers/BluetoothHIDBatteryReader.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Engine/AutoLaunchManager.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Engine/BatteryNotificationManager.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Engine/HIDBatteryManager.swift",
+    "apps/MacBatteryTray/MacBatteryTray/Engine/UpdateChecker.swift",
+    "apps/MacBatteryTray/MacBatteryTray/App/MainDashboardView.swift",
+    "apps/MacBatteryTray/Module/MacBatteryTrayModuleEntry.swift"
+  ],
+  "frameworks": [
+    "AppKit",
+    "SwiftUI",
+    "Combine",
+    "IOKit",
+    "WidgetKit",
+    "ServiceManagement",
+    "UserNotifications"
+  ],
+  "standaloneBuildScript": "apps/MacBatteryTray/scripts/build.sh",
+  "standaloneAppOutput": "apps/MacBatteryTray/build/MacBatteryTray.app",
+  "entitlements": {
+    "applicationGroups": [
+      "group.com.local.MacBatteryTray"
+    ]
+  },
+  "infoPlist": {
+    "urlSchemes": [
+      "macbatterytray"
+    ],
+    "usageDescriptions": {
+      "NSInputMonitoringUsageDescription": "需要访问HID设备以读取2.4G无线外设的电量"
+    }
+  },
+  "widgetExtension": {
+    "bundleName": "BatteryControlExtension.appex",
+    "bundleIdSuffix": "BatteryControlExtension",
+    "entitlements": "apps/MacBatteryTray/BatteryControlExtension/BatteryControlExtension.entitlements",
+    "buildMode": "fromStandaloneOutput"
+  }
+}

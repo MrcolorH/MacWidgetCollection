@@ -18,7 +18,7 @@ swift make_icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP_DIR/Contents/Resources/AppIcon.icns"
 
 echo "==> Compiling FocusTime main app..."
-swiftc -O -parse-as-library SharedModels.swift AppMain.swift -o "$APP_DIR/Contents/MacOS/FocusTime"
+swiftc -O -parse-as-library SharedModels.swift AppMain.swift StandaloneEntry.swift -o "$APP_DIR/Contents/MacOS/FocusTime"
 
 echo "==> Compiling FocusTimeWidget extension..."
 swiftc -O -parse-as-library -application-extension SharedModels.swift FocusWidget.swift -Xlinker -e -Xlinker _NSExtensionMain -o "$WIDGET_DIR/Contents/MacOS/FocusTimeWidget"

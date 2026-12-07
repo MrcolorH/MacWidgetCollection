@@ -1,0 +1,36 @@
+{
+  "id": "FocusTime",
+  "displayName": "专注时间 (FocusTime)",
+  "description": "前台应用真实使用时长统计工具，高仿原生屏幕时间界面与桌面小组件",
+  "packagePath": "apps/FocusTime",
+  "moduleName": "FocusTimeModule",
+  "entryClass": "FocusTimeModuleEntry",
+  "sources": [
+    "apps/FocusTime/SharedModels.swift",
+    "apps/FocusTime/AppMain.swift",
+    "apps/FocusTime/Module/FocusTimeModuleEntry.swift"
+  ],
+  "frameworks": [
+    "AppKit",
+    "SwiftUI",
+    "WidgetKit"
+  ],
+  "standaloneBuildScript": "apps/FocusTime/build.sh",
+  "standaloneAppOutput": "apps/FocusTime/build/FocusTime.app",
+  "entitlements": {
+    "applicationGroups": [
+      "group.com.local.FocusTime"
+    ]
+  },
+  "infoPlist": {
+    "urlSchemes": [
+      "focustime"
+    ]
+  },
+  "widgetExtension": {
+    "bundleName": "FocusTimeWidget.appex",
+    "bundleIdSuffix": "Widget",
+    "entitlements": "apps/FocusTime/Widget.entitlements",
+    "buildMode": "fromStandaloneOutput"
+  }
+}

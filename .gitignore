@@ -22,3 +22,7 @@ Packages/
 .DS_Store
 *.swp
 *~
+
+# Hub build outputs & generated files
+dist/
+host/MacWidgetHub/Package.swift
