@@ -59,6 +59,10 @@ enum FocusStorage {
         appSupportDir.appendingPathComponent("data", isDirectory: true)
     }
 
+    static var iconsDir: URL {
+        appSupportDir.appendingPathComponent("icons", isDirectory: true)
+    }
+
     static var configURL: URL {
         appSupportDir.appendingPathComponent("config.json")
     }
@@ -72,6 +76,53 @@ enum FocusStorage {
 
     static func ensureDirectories() {
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: iconsDir, withIntermediateDirectories: true)
+    }
+
+    static func iconURL(for bundleId: String) -> URL {
+        let safeName = bundleId
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+        return iconsDir.appendingPathComponent("\(safeName).png")
+    }
+
+    static func saveIcon(_ image: NSImage, for bundleId: String) {
+        ensureDirectories()
+        let url = iconURL(for: bundleId)
+        if FileManager.default.fileExists(atPath: url.path) { return }
+
+        let targetSize = NSSize(width: 64, height: 64)
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(targetSize.width),
+            pixelsHigh: Int(targetSize.height),
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+        guard let rep else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(origin: .zero, size: targetSize), from: .zero, operation: .copy, fraction: 1.0)
+        NSGraphicsContext.restoreGraphicsState()
+
+        if let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: url, options: .atomic)
+        }
+    }
+
+    static func loadCachedIcon(for bundleId: String, size: CGFloat) -> NSImage? {
+        let url = iconURL(for: bundleId)
+        guard let source = NSImage(contentsOf: url) else { return nil }
+        let target = NSImage(size: NSSize(width: size, height: size))
+        target.lockFocus()
+        source.draw(in: NSRect(x: 0, y: 0, width: size, height: size), from: .zero, operation: .copy, fraction: 1.0)
+        target.unlockFocus()
+        return target
     }
 
     static func loadConfig() -> TrackerConfig {

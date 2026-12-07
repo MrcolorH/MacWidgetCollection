@@ -21,7 +21,7 @@ struct FocusTimelineProvider: TimelineProvider {
         sample.hourly[10] = 2400
         sample.hourly[11] = 3200
         sample.hourly[14] = 1600
-        return FocusEntry(date: Date(), stats: sample, topApps: sampleApps, icons: [:])
+        return FocusEntry(date: Date(), stats: sample, topApps: sampleApps, icons: loadIcons(for: sampleApps))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FocusEntry) -> Void) {
@@ -41,16 +41,23 @@ struct FocusTimelineProvider: TimelineProvider {
     private func loadCurrentEntry() -> FocusEntry {
         let stats = FocusStorage.loadTodayStats()
         let sorted = stats.apps.values.sorted { $0.seconds > $1.seconds }
+        return FocusEntry(date: Date(), stats: stats, topApps: sorted, icons: loadIcons(for: sorted))
+    }
+
+    private func loadIcons(for apps: [AppUsage]) -> [String: NSImage] {
         var icons: [String: NSImage] = [:]
-        for app in sorted.prefix(6) {
+        for app in apps.prefix(6) {
             if let img = resizedAppIcon(bundleId: app.bundleId, size: 32) {
                 icons[app.bundleId] = img
             }
         }
-        return FocusEntry(date: Date(), stats: stats, topApps: sorted, icons: icons)
+        return icons
     }
 
     private func resizedAppIcon(bundleId: String, size: CGFloat) -> NSImage? {
+        if let cached = FocusStorage.loadCachedIcon(for: bundleId, size: size) {
+            return cached
+        }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else {
             return nil
         }

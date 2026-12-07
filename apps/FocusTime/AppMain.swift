@@ -26,6 +26,9 @@ final class FocusAppModel: ObservableObject {
         self.config = FocusStorage.loadConfig()
         self.todayStats = FocusStorage.loadTodayStats()
         self.weekStats = FocusStorage.loadRecentDays(count: 7)
+        for bundleId in todayStats.apps.keys {
+            _ = icon(for: bundleId)
+        }
     }
 
     func startTracking() {
@@ -40,12 +43,17 @@ final class FocusAppModel: ObservableObject {
         if let cached = iconCache[bundleId] {
             return cached
         }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else {
-            return nil
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) {
+            let img = NSWorkspace.shared.icon(forFile: url.path)
+            iconCache[bundleId] = img
+            FocusStorage.saveIcon(img, for: bundleId)
+            return img
         }
-        let img = NSWorkspace.shared.icon(forFile: url.path)
-        iconCache[bundleId] = img
-        return img
+        if let diskCached = FocusStorage.loadCachedIcon(for: bundleId, size: 48) {
+            iconCache[bundleId] = diskCached
+            return diskCached
+        }
+        return nil
     }
 
     func ignoreApp(bundleId: String) {
@@ -155,6 +163,13 @@ final class FocusAppModel: ObservableObject {
         currentAppName = appName
         isPaused = false
         pauseReason = nil
+
+        if let appIcon = frontApp.icon {
+            if iconCache[bundleId] == nil {
+                iconCache[bundleId] = appIcon
+            }
+            FocusStorage.saveIcon(appIcon, for: bundleId)
+        }
 
         let hour = Calendar.current.component(.hour, from: now)
         todayStats.totalSeconds += tickInterval
@@ -584,11 +599,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        setupMainMenu()
         model.startTracking()
         setupStatusItem()
         if !CommandLine.arguments.contains("--background") {
             openMainWindow()
         }
+    }
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "退出 屏幕时间", action: #selector(quitApp), keyEquivalent: "q"))
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let fileMenuItem = NSMenuItem()
+        let fileMenu = NSMenu(title: "窗口")
+        fileMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        fileMenu.addItem(NSMenuItem(title: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        fileMenuItem.submenu = fileMenu
+        mainMenu.addItem(fileMenuItem)
+
+        NSApp.mainMenu = mainMenu
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
