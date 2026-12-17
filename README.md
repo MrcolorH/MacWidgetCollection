@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | **外设电量 (MacBatteryTray)** | [`apps/MacBatteryTray`](./apps/MacBatteryTray) | 2.4G 无线外设与蓝牙多设备电量监控看板，支持桌面电池环小组件 |
 | **专注时间 (FocusTime)** | [`apps/FocusTime`](./apps/FocusTime) | 前台应用真实使用时长统计工具，高仿原生屏幕时间界面与桌面小组件，天然免疫动态壁纸抢占 |
+| **触控悬浮条 (MiniVoiceBar)** | [`apps/MiniVoiceBar`](./apps/MiniVoiceBar) | 无焦点悬浮语音/触控面板、九宫格数字键盘与蓝牙外设单按听写触发工具（原 [mac-easy-keyboard](https://github.com/MrcolorH/mac-easy-keyboard)） |
 
 ---
 
@@ -28,7 +29,8 @@
 │   └── MacWidgetHub/          # 单窗口多 Tab 集成宿主壳（含全局通用设置）
 ├── apps/
 │   ├── MacBatteryTray/        # 外设电量 App 源码、module.json 与独立构建脚本
-│   └── FocusTime/             # 专注时间 App 源码、module.json 与独立构建脚本
+│   ├── FocusTime/             # 专注时间 App 源码、module.json 与独立构建脚本
+│   └── MiniVoiceBar/          # 触控悬浮条 App 源码、module.json 与独立构建脚本
 └── dist/                      # 统一打包输出目录
 ```
 
@@ -46,7 +48,7 @@
 ./package.sh --list
 
 # CLI 快捷命令：按需整合打包为单窗口多 Tab 的 MacWidgetHub.app 并安装
-./package.sh --mode hub --apps FocusTime,MacBatteryTray --install
+./package.sh --mode hub --apps FocusTime,MacBatteryTray,MiniVoiceBar --install
 
 # CLI 快捷命令：全量整合打包
 ./package.sh --mode hub --all
@@ -65,6 +67,9 @@
 
 # 构建并安装专注时间 (FocusTime)
 ./apps/FocusTime/build.sh --install
+
+# 构建触控悬浮条 (MiniVoiceBar)
+./apps/MiniVoiceBar/scripts/build.sh
 ```
 
 ---

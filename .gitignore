@@ -26,3 +26,8 @@ Packages/
 # Hub build outputs & generated files
 dist/
 host/MacWidgetHub/Package.swift
+
+# Local signing keys/certs
+**/Signing/*.key
+**/Signing/*.p12
+**/Signing/*.cer

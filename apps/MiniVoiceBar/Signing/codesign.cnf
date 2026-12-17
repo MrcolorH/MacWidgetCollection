@@ -1,0 +1,14 @@
+[ req ]
+default_bits       = 2048
+distinguished_name = req_dn
+x509_extensions    = v3_codesign
+prompt             = no
+
+[ req_dn ]
+CN = MiniVoiceBar Local Sign
+
+[ v3_codesign ]
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = critical, codeSigning
+subjectKeyIdentifier = hash

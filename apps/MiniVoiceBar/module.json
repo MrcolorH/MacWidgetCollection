@@ -1,0 +1,39 @@
+{
+  "id": "MiniVoiceBar",
+  "displayName": "触控悬浮条 (MiniVoiceBar)",
+  "description": "无焦点悬浮语音/触控面板、九宫格数字键盘与蓝牙外设单按听写触发工具",
+  "packagePath": "apps/MiniVoiceBar",
+  "moduleName": "MiniVoiceBarModule",
+  "entryClass": "MiniVoiceBarModuleEntry",
+  "sources": [
+    "apps/MiniVoiceBar/Sources/Models/ToolbarAction.swift",
+    "apps/MiniVoiceBar/Sources/Models/RemoteTriggerConfig.swift",
+    "apps/MiniVoiceBar/Sources/Services/KeyEventService.swift",
+    "apps/MiniVoiceBar/Sources/Services/DictationStateMonitor.swift",
+    "apps/MiniVoiceBar/Sources/Services/RemoteTriggerService.swift",
+    "apps/MiniVoiceBar/Sources/UI/FloatingPanel.swift",
+    "apps/MiniVoiceBar/Sources/UI/TouchButton.swift",
+    "apps/MiniVoiceBar/Sources/UI/NumericKeypadView.swift",
+    "apps/MiniVoiceBar/Sources/UI/ToolbarViewController.swift",
+    "apps/MiniVoiceBar/Sources/UI/CursorDotOverlay.swift",
+    "apps/MiniVoiceBar/Sources/UI/RemoteTriggerSettingsWindowController.swift",
+    "apps/MiniVoiceBar/Sources/Services/MiniVoiceBarManager.swift",
+    "apps/MiniVoiceBar/Sources/UI/MiniVoiceBarDashboardView.swift",
+    "apps/MiniVoiceBar/Module/MiniVoiceBarModuleEntry.swift"
+  ],
+  "frameworks": [
+    "AppKit",
+    "SwiftUI",
+    "Combine",
+    "CoreGraphics",
+    "CoreAudio",
+    "ApplicationServices"
+  ],
+  "standaloneBuildScript": "apps/MiniVoiceBar/scripts/build.sh",
+  "standaloneAppOutput": "apps/MiniVoiceBar/build/MiniVoiceBar.app",
+  "infoPlist": {
+    "urlSchemes": [
+      "minivoicebar"
+    ]
+  }
+}
